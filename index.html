@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Symptom Checker</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f0f2f5; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        .card { background: white; padding: 30px; border-radius: 15px; box-shadow: 0 8px 20px rgba(0,0,0,0.1); width: 100%; max-width: 400px; text-align: center; }
+        input { width: 100%; padding: 12px; margin: 15px 0; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; font-size: 16px; }
+        button { width: 100%; padding: 12px; background-color: #00c853; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 18px; font-weight: bold; }
+        #status { margin-top: 20px; font-weight: bold; min-height: 40px; color: #333; word-wrap: break-word; }
+        .disclaimer { font-size: 11px; color: #888; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>Symptom Checker</h2>
+    <p>Type a symptom (e.g., <b>fever</b>)</p>
+    <input type="text" id="symptomInput" placeholder="How are you feeling?">
+    <button onclick="checkHealth()">Check Health</button>
+    <div id="status">Ready</div>
+    <div class="disclaimer">NOT MEDICAL ADVICE. demo app.</div>
+</div>
+
+<script>
+async function checkHealth() {
+    const symptom = document.getElementById('symptomInput').value.trim().toLowerCase();
+    const statusDiv = document.getElementById('status');
+    
+    if (!symptom) { statusDiv.innerHTML = "Please enter a symptom."; return; }
+    statusDiv.innerHTML = "Talking to the brain... please wait.";
+
+    // These MUST match your RapidAPI dashboard
+    const apiKey = 'ceb95beddfmshb2f8f87763e1a5ep1fd654jsnb519fc596a45';
+    const host = 'endlessmedicalapi1.p.rapidapi.com'; 
+
+    const headers = {
+        'x-rapidapi-key': apiKey,
+        'x-rapidapi-host': host
+    };
+
+    try {
+        // --- STEP 1: GET SESSION ---
+        const res1 = await fetch(`https://${host}/InitSession`, { headers });
+        if (!res1.ok) throw new Error(`API Connection Failed (Status: ${res1.status}). check your RapidAPI subscription.`);
+        const data1 = await res1.json();
+        const SessionID = data1.SessionID;
+
+        // --- STEP 2: ACCEPT TERMS ---
+        const terms = encodeURIComponent("I have read, understood and I agree to the Terms of Use. To help our reach, I also agree to use my data for research purposes.");
+        await fetch(`https://${host}/AcceptTermsOfUse?SessionID=${SessionID}&passphrase=${terms}`, { method: 'POST', headers });
+
+        // --- STEP 3: SEND SYMPTOM ---
+        await fetch(`https://${host}/UpdateFeature?SessionID=${SessionID}&name=${symptom}&value=5`, { method: 'POST', headers });
+
+        // --- STEP 4: GET DIAGNOSIS ---
+        const res4 = await fetch(`https://${host}/GetOutcomes?SessionID=${SessionID}`, { headers });
+        const data4 = await res4.json();
+
+        if (data4.status === "ok" && data4.Outcomes && data4.Outcomes.length > 0) {
+            const diagnosis = Object.keys(data4.Outcomes[0])[0];
+            statusDiv.innerHTML = `<span style="color: #d32f2f">Possible Issue:</span><br>${diagnosis}`;
+        } else {
+            statusDiv.innerHTML = "No match found. Try 'cough' or 'fever'.";
+        }
+
+    } catch (err) {
+        // This will now tell you EXACTLY why it failed instead of giving the '<' error
+        statusDiv.innerHTML = `<span style="color: red;">Error:</span> ${err.message}`;
+    }
+}
+</script>
+</body>
+</html>
